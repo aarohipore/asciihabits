@@ -1,0 +1,42 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.asciihabits.app'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.asciihabits.app'
+        minSdk 26
+        targetSdk 34
+        // Every GitHub build gets a higher number, so the new APK installs over the old one.
+        versionCode Integer.parseInt(System.getenv('GITHUB_RUN_NUMBER') ?: '1')
+        versionName "1.${System.getenv('GITHUB_RUN_NUMBER') ?: '0'}"
+    }
+
+    // A fixed signing key kept in the repo, so updates install over the
+    // previous version without wiping your habits. It's a debug key: fine for
+    // your own phone, not for the Play Store.
+    signingConfigs {
+        debug {
+            storeFile file('debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+    }
+    buildTypes {
+        debug { signingConfig signingConfigs.debug }
+    }
+
+    // The app shows the same page as the website: docs/index.html.
+    sourceSets {
+        main { assets.srcDirs = ['src/main/assets', '../docs'] }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

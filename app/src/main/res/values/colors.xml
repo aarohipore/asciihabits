@@ -1,0 +1,7 @@
+<resources>
+    <color name="bg">#FF0D0E0C</color>
+    <color name="ink">#FFEBE8DF</color>
+    <color name="dim">#FF8A877E</color>
+    <color name="acc">#FFFF6A3D</color>
+    <color name="line">#1FEBE8DF</color>
+</resources>

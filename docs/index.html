@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0e0c">
+<meta name="mobile-web-app-capable" content="yes">
+<title>ASCII Habits</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: quiet, tactile, a little playful — a terminal you touch.
+   IDEA: a glass of characters; every habit done raises the ASCII "liquid".
+   PICTURE: full-screen animated ASCII field, the fill level = today's progress.
+   COLOUR and TYPE: near-black ground, bone text, one coral accent; JetBrains Mono.
+   LAYOUT: phone column — date + score, habit cards with hold-to-complete, add row. */
+:root{color-scheme:dark;--bg:#0d0e0c;--ink:#ebe8df;--dim:#8a877e;--line:rgba(235,232,223,.12);--card:rgba(18,19,16,.62);--acc:#ff6a3d}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;overflow-x:clip;-webkit-user-select:none;user-select:none}
+#bg{position:fixed;inset:0;width:100%;height:100%;display:block}
+main{position:relative;max-width:480px;margin:0 auto;min-height:100%;padding:calc(env(safe-area-inset-top) + 28px) 16px calc(env(safe-area-inset-bottom) + 24px);display:flex;flex-direction:column;gap:14px;pointer-events:none}
+main>*{pointer-events:auto}
+header{padding:4px 4px 8px}
+.date{color:var(--dim);font-size:13px}
+.top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-top:4px}
+h1{margin:0;font-size:clamp(40px,13vw,56px);line-height:1.05;font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+h1 small{font-size:.4em;color:var(--dim);font-weight:400;letter-spacing:0;margin-left:6px}
+.bar{margin-top:6px;color:var(--dim);font-size:13px;white-space:pre;overflow:hidden}
+.bar b{color:var(--acc);font-weight:500}
+.ghost{font:inherit;font-size:13px;color:var(--dim);background:none;border:1px solid var(--line);border-radius:999px;padding:0 14px;height:36px;cursor:pointer}
+.ghost[aria-pressed=true]{color:var(--bg);background:var(--ink);border-color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.card{display:flex;align-items:center;gap:12px;padding:14px 14px 14px 16px;background:var(--card);border:1px solid var(--line);border-radius:20px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);transition:border-color .3s,transform .25s cubic-bezier(.2,.9,.3,1.4)}
+.card.done{border-color:rgba(255,106,61,.45)}
+.card.pop{transform:scale(1.025)}
+.info{flex:1}
+.name{font-weight:500;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card.done .name{color:var(--acc)}
+.meta{color:var(--dim);font-size:12px;margin-top:1px}
+.week{display:flex;gap:4px;margin-top:8px}
+.day{font:inherit;font-size:11px;width:28px;height:34px;padding:0;border:0;border-radius:8px;background:rgba(235,232,223,.05);color:var(--dim);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
+.day i{font-style:normal;font-size:13px;color:rgba(235,232,223,.3)}
+.day.on i{color:var(--acc)}
+.day.today{box-shadow:inset 0 0 0 1px var(--line)}
+.hold{position:relative;flex:none;width:64px;height:64px;border:0;padding:0;background:none;color:var(--ink);cursor:pointer;touch-action:none;border-radius:50%}
+.hold svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.hold circle{fill:none;stroke-width:3}
+.hold .trk{stroke:var(--line)}
+.hold .rng{stroke:var(--acc);stroke-linecap:round;stroke-dasharray:176;stroke-dashoffset:176;transition:stroke-dashoffset .35s cubic-bezier(.3,1.5,.5,1)}
+.hold.held .rng{transition:none}
+.hold .g{position:relative;font-size:14px;font-weight:700;transition:transform .2s}
+.card.done .hold .rng{stroke-dashoffset:0}
+.card.done .hold .g{color:var(--acc)}
+.hold .tip{position:absolute;left:50%;top:-18px;transform:translateX(-50%);font-size:11px;color:var(--dim);opacity:0;transition:opacity .2s;white-space:nowrap;pointer-events:none}
+.hold.hint .tip{opacity:1}
+.del{display:none;flex:none;font:inherit;font-size:12px;height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--dim);cursor:pointer}
+.del.sure{color:var(--bg);background:var(--acc);border-color:var(--acc)}
+.editing .del{display:block}
+.editing .hold{display:none}
+.empty{margin:8px 4px;padding:22px 18px;border:1px dashed var(--line);border-radius:20px;background:var(--card);color:var(--dim);font-size:13px;white-space:pre;overflow:hidden;line-height:1.5}
+.empty b{color:var(--ink);font-weight:500}
+form{display:flex;gap:8px;margin-top:auto;padding-top:8px}
+input{flex:1;font:inherit;font-size:16px;height:52px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);-webkit-user-select:text;user-select:text}
+input::placeholder{color:var(--dim)}
+.add{flex:none;width:52px;height:52px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);font:inherit;font-size:22px;font-weight:700;cursor:pointer}
+.view{display:flex;flex-direction:column;gap:14px;flex:1}
+.view[hidden]{display:none}
+.tabs,.seg{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:999px;background:var(--card);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.tabs{margin:12px 0 6px}
+.tabs button,.seg button{font:inherit;font-size:13px;height:36px;padding:0 16px;border:0;border-radius:999px;background:none;color:var(--dim);cursor:pointer}
+.tabs button[aria-pressed=true],.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.ctrl{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.pnav{display:flex;align-items:center;gap:4px}
+.pnav h2{margin:0;font-size:15px;font-weight:500;min-width:7.5em;text-align:center;white-space:nowrap}
+.nb{font:inherit;font-size:20px;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.nb:disabled{opacity:.3;cursor:default}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:none;font:inherit;font-size:13px;height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--dim);cursor:pointer;white-space:nowrap;max-width:14em;overflow:hidden;text-overflow:ellipsis}
+.chips button[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stat,.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.stat{padding:12px}
+.stat b{display:block;font-size:clamp(20px,6.5vw,26px);font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.stat span{font-size:11px;color:var(--dim)}
+.panel{padding:14px}
+.ptl{font-size:12px;color:var(--dim);margin-bottom:10px}
+.bars{display:grid;gap:1px;align-items:end}
+.col{display:flex;flex-direction:column-reverse;align-items:center;font:inherit;font-size:10px;line-height:9px;padding:0;border:0;background:none;color:var(--acc);cursor:pointer;height:84px;border-radius:3px}
+.col i{font-style:normal;display:block;height:9px}
+.col .e{color:rgba(235,232,223,.18)}
+.col.now{background:rgba(235,232,223,.06)}
+.col.sel{background:rgba(255,106,61,.16)}
+.axis{display:flex;justify-content:space-between;font-size:10px;color:var(--dim);margin-top:6px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cal .h{font-size:10px;color:var(--dim);text-align:center}
+.cell{font:inherit;height:42px;border:0;border-radius:10px;background:rgba(235,232,223,.04);color:var(--dim);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;font-size:10px;padding:0}
+.cell i{font-style:normal;font-size:14px;font-weight:700}
+.cell.fut{opacity:.3;cursor:default}
+.cell.now{box-shadow:inset 0 0 0 1px var(--line)}
+.cell.sel{box-shadow:inset 0 0 0 1.5px var(--acc)}
+.lv0{color:rgba(235,232,223,.22)}.lv1{color:rgba(255,106,61,.4)}.lv2{color:rgba(255,106,61,.6)}.lv3{color:rgba(255,106,61,.8)}.lv4{color:var(--acc)}
+.yrow{display:grid;grid-template-columns:3em minmax(0,1fr) 3.2em;align-items:center;gap:6px;width:100%;font:inherit;font-size:12px;height:30px;padding:0 6px;border:0;border-radius:8px;background:none;color:var(--dim);cursor:pointer;text-align:left}
+.yrow:hover,.yrow:focus-visible{background:rgba(235,232,223,.05)}
+.yrow .t{white-space:pre;overflow:hidden;color:rgba(235,232,223,.2)}
+.yrow .t b{color:var(--acc);font-weight:500}
+.yrow .p{text-align:right;color:var(--ink);font-variant-numeric:tabular-nums}
+.grid{display:grid;grid-template-rows:repeat(7,minmax(0,1fr));grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px;aspect-ratio:53/7.6}
+.sq{border:0;padding:0;border-radius:2px;background:rgba(235,232,223,.06);cursor:pointer}
+.sq.blank{visibility:hidden}
+.sq.l1{background:rgba(255,106,61,.3)}.sq.l2{background:rgba(255,106,61,.5)}.sq.l3{background:rgba(255,106,61,.75)}.sq.l4{background:var(--acc)}
+.sq.fut{opacity:.25;cursor:default}
+.sq.sel{outline:1.5px solid var(--ink)}
+.legend{display:flex;gap:6px;align-items:center;justify-content:flex-end;font-size:11px;color:var(--dim);margin-top:10px}
+.legend span{font-weight:700}
+.detail{font-size:12px;color:var(--dim);text-align:center;padding:4px 8px 8px;min-height:2.6em}
+.detail b{color:var(--ink);font-weight:500}
+.foot{align-self:center;color:var(--dim);font-size:11px;background:var(--card);padding:4px 12px;border-radius:999px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+</style>
+</head>
+<body>
+<canvas id="bg" aria-hidden="true"></canvas>
+<main id="app">
+  <header>
+    <div class="date" id="date"></div>
+    <nav class="tabs" aria-label="View">
+      <button type="button" data-tab="today" aria-pressed="true">today</button>
+      <button type="button" data-tab="prog" aria-pressed="false">progress</button>
+    </nav>
+    <div id="todayHead">
+    <div class="top">
+      <h1 id="score">0<small>/ 0 today</small></h1>
+      <button class="ghost" id="edit" aria-pressed="false" type="button">edit</button>
+    </div>
+    <div class="bar" id="bar" aria-hidden="true"></div>
+    </div>
+  </header>
+  <section class="view" id="todayView">
+  <ul id="list" aria-label="Habits"></ul>
+  <div class="empty" id="empty" hidden>
+<b>no habits yet.</b>
+  .--------------.
+  |  [ ]  ____   |   add one below,
+  |  [ ]  ____   |   then press and
+  |  [ ]  ____   |   hold to check it.
+  '--------------'</div>
+  <form id="add" autocomplete="off">
+    <input id="newName" maxlength="40" placeholder="new habit…" aria-label="New habit name" enterkeyhint="done">
+    <button class="add" type="submit" aria-label="Add habit">+</button>
+  </form>
+  <div class="foot">hold to check · tap a day to fix it · saved on this phone</div>
+  </section>
+
+  <section class="view" id="progView" hidden>
+    <div class="ctrl">
+      <div class="seg" aria-label="Range">
+        <button type="button" data-range="month" aria-pressed="true">month</button>
+        <button type="button" data-range="year" aria-pressed="false">year</button>
+      </div>
+      <div class="pnav">
+        <button type="button" class="nb" id="prev" aria-label="Previous period">&lsaquo;</button>
+        <h2 id="ptitle"></h2>
+        <button type="button" class="nb" id="next" aria-label="Next period">&rsaquo;</button>
+      </div>
+    </div>
+    <div class="chips" id="chips" aria-label="Habit filter"></div>
+    <div class="stats" id="stats"></div>
+    <div class="panel">
+      <div class="ptl" id="chartTitle"></div>
+      <div id="chart"></div>
+    </div>
+    <div class="panel">
+      <div class="ptl" id="heatTitle"></div>
+      <div id="heat"></div>
+      <div class="legend" aria-hidden="true">less <span class="lv0">·</span><span class="lv1">:</span><span class="lv2">+</span><span class="lv3">#</span><span class="lv4">@</span> more</div>
+    </div>
+    <div class="detail" id="detail" aria-live="polite">tap any day or bar for details</div>
+  </section>
+</main>
+
+<script>
+{
+const KEY = 'ascii-habits-v1';
+const HOLD_MS = 550;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const native = window.AndroidHabits; /* present only inside the Android app */
+const buzz = (ms) => { try { if (native) native.vibrate(Array.isArray(ms) ? ms[0] : ms); else if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} };
+const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+
+/* In the Android app, data lives in the app (so the widget can read it); on the web, in localStorage. */
+function readState() {
+  try { const s = JSON.parse(native ? native.load() : localStorage.getItem(KEY)); if (s && Array.isArray(s.habits)) return s; } catch (e) {}
+  return { habits: [] };
+}
+let state = readState();
+const save = () => { const j = JSON.stringify(state); try { if (native) native.save(j); else localStorage.setItem(KEY, j); } catch (e) {} };
+
+const keyOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const back = (n) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - n); return d; };
+const today = () => keyOf(back(0));
+function streak(h) {
+  let i = h.done[today()] ? 0 : 1, n = 0;
+  while (h.done[keyOf(back(i))]) { n++; i++; }
+  return n;
+}
+
+/* ---------- ASCII background ---------- */
+const cv = $('bg'), ctx = cv.getContext('2d');
+const RAMP = ' .·:-=+*%#@';
+const bg = { W: 0, H: 0, cw: 8, ch: 16, cols: 0, rows: 0, level: 0, v: 0, target: 0, ripples: [], raf: 0, last: 0 };
+function resize() {
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  bg.W = innerWidth; bg.H = innerHeight;
+  cv.width = bg.W * dpr; cv.height = bg.H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.font = '13px "JetBrains Mono", ui-monospace, monospace';
+  ctx.textBaseline = 'top';
+  bg.cw = ctx.measureText('M').width || 8; bg.ch = 15;
+  bg.cols = Math.ceil(bg.W / bg.cw) + 1; bg.rows = Math.ceil(bg.H / bg.ch) + 1;
+  draw(performance.now());
+}
+function ripple(x, y, s = 1) {
+  bg.ripples.push({ x, y, s, t: performance.now() });
+  if (bg.ripples.length > 8) bg.ripples.shift();
+  wake();
+}
+const buckets = Array.from({ length: 2 * RAMP.length }, () => []);
+function draw(now) {
+  const t = now / 1000, { cw, ch, cols, rows, H } = bg;
+  ctx.fillStyle = '#0d0e0c'; ctx.fillRect(0, 0, bg.W, H);
+  for (const b of buckets) b.length = 0;
+  const live = bg.ripples.map((r) => ({ ...r, age: (now - r.t) / 1000 }));
+  const base = H * (1 - bg.level * 0.86) + (bg.level > 0 ? 0 : 40);
+  const surf = [];
+  for (let c = 0; c < cols; c++) {
+    surf[c] = base + Math.sin(c * 0.32 + t * 1.7) * 4 + Math.sin(c * 0.11 - t * 0.9) * 7 * (0.4 + Math.min(Math.abs(bg.v) * 6, 1.6));
+  }
+  for (let r = 0; r < rows; r++) {
+    const y = r * ch;
+    for (let c = 0; c < cols; c++) {
+      const x = c * cw;
+      let v = (Math.sin(c * 0.19 + t * 0.35) * Math.cos(r * 0.15 - t * 0.27) + Math.sin((c + r) * 0.07 + t * 0.22) + 2) * 0.1;
+      for (const p of live) {
+        const d = Math.hypot(x - p.x, y - p.y), f = (d - p.age * 340) / 30;
+        v += p.s * Math.exp(-f * f) * Math.exp(-p.age * 1.5) * 0.9;
+      }
+      const s = surf[c], inside = y > s;
+      if (inside) v += 0.32 + Math.min((y - s) / 400, 0.18);
+      if (Math.abs(y - s) < ch * 0.6 && bg.level > 0) { buckets[2 * RAMP.length - 1].push(x, y, '~'); continue; }
+      const i = Math.max(0, Math.min(RAMP.length - 1, Math.floor(v * RAMP.length)));
+      if (i === 0) continue;
+      buckets[(inside ? RAMP.length : 0) + i].push(x, y, RAMP[i]);
+    }
+  }
+  for (let b = 0; b < buckets.length; b++) {
+    const arr = buckets[b]; if (!arr.length) continue;
+    const inside = b >= RAMP.length, k = (b % RAMP.length) / (RAMP.length - 1);
+    ctx.fillStyle = inside ? `rgba(255,106,61,${(0.16 + k * 0.6).toFixed(3)})` : `rgba(235,232,223,${(0.05 + k * 0.32).toFixed(3)})`;
+    for (let j = 0; j < arr.length; j += 3) ctx.fillText(arr[j + 2], arr[j], arr[j + 1]);
+  }
+}
+function frame(now) {
+  bg.raf = 0;
+  const dt = bg.last ? Math.min((now - bg.last) / 1000, 0.05) : 1 / 60;
+  if (now - bg.last < 33 && bg.last) { bg.raf = requestAnimationFrame(frame); return; } /* ~30fps, kinder on battery */
+  bg.last = now;
+  const f = (bg.target - bg.level) * 60 - bg.v * 9;
+  bg.v += f * dt; bg.level += bg.v * dt;
+  bg.ripples = bg.ripples.filter((r) => now - r.t < 3000);
+  draw(now);
+  if (!document.hidden) bg.raf = requestAnimationFrame(frame);
+}
+function wake() {
+  if (reduce.matches) { bg.level = bg.target; bg.v = 0; bg.ripples = []; draw(performance.now()); return; }
+  if (!bg.raf && !document.hidden) { bg.last = 0; bg.raf = requestAnimationFrame(frame); }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { refresh(); wake(); } });
+addEventListener('resize', resize);
+document.addEventListener('pointerdown', (e) => { if (e.target === document.body || e.target === cv || e.target.id === 'app') ripple(e.clientX, e.clientY, 0.6); });
+
+/* ---------- UI ---------- */
+let editing = false, pendingDelete = null, tab = 'today';
+const DAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+
+function render() {
+  const hs = state.habits, tk = today();
+  const done = hs.filter((h) => h.done[tk]).length;
+  $('date').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }).toLowerCase();
+  $('score').innerHTML = `${done}<small>/ ${hs.length} today</small>`;
+  const n = 24, fill = hs.length ? Math.round((done / hs.length) * n) : 0;
+  $('bar').innerHTML = `[<b>${'#'.repeat(fill)}</b>${'.'.repeat(n - fill)}] ${hs.length ? Math.round((done / hs.length) * 100) : 0}%`;
+  $('empty').hidden = hs.length > 0;
+  $('app').classList.toggle('editing', editing);
+  $('list').innerHTML = hs.map((h) => {
+    const on = !!h.done[tk], st = streak(h);
+    const week = [6, 5, 4, 3, 2, 1, 0].map((i) => {
+      const d = back(i), k = keyOf(d), x = !!h.done[k];
+      return `<button type="button" class="day${x ? ' on' : ''}${i === 0 ? ' today' : ''}" data-act="day" data-k="${k}" aria-pressed="${x}" aria-label="${esc(h.name)}, ${d.toDateString()}">${DAYS[d.getDay()]}<i>${x ? '■' : '·'}</i></button>`;
+    }).join('');
+    return `<li class="card${on ? ' done' : ''}" data-id="${esc(h.id)}">
+      <div class="info"><div class="name">${esc(h.name)}</div>
+        <div class="meta">${st ? `streak ${st}d` : 'no streak yet'} · ${Object.keys(h.done).length} total</div>
+        <div class="week">${week}</div></div>
+      <button type="button" class="hold" data-act="hold" aria-pressed="${on}" aria-label="${on ? 'Hold to undo' : 'Hold to complete'} ${esc(h.name)}">
+        <svg viewBox="0 0 64 64"><circle class="trk" cx="32" cy="32" r="28"/><circle class="rng" cx="32" cy="32" r="28"/></svg>
+        <span class="g">${on ? '[x]' : '[ ]'}</span><span class="tip">hold</span></button>
+      <button type="button" class="del${pendingDelete === h.id ? ' sure' : ''}" data-act="del">${pendingDelete === h.id ? 'sure?' : 'delete'}</button>
+    </li>`;
+  }).join('');
+  if (tab === 'today') { bg.target = hs.length ? done / hs.length : 0; wake(); }
+}
+
+function toggleToday(id, el) {
+  const h = state.habits.find((x) => x.id === id); if (!h) return;
+  const k = today(), was = !!h.done[k];
+  if (was) delete h.done[k]; else h.done[k] = 1;
+  save();
+  const r = el.getBoundingClientRect();
+  ripple(r.left + r.width / 2, r.top + r.height / 2, was ? 0.5 : 1.2);
+  buzz(was ? 6 : [10, 40, 14]);
+  render();
+  const card = document.querySelector(`.card[data-id="${CSS.escape(id)}"]`);
+  if (card && !was) { card.classList.add('pop'); setTimeout(() => card.classList.remove('pop'), 220); }
+  const all = state.habits.length && state.habits.every((x) => x.done[k]);
+  if (all && !was) setTimeout(() => { ripple(innerWidth / 2, innerHeight * 0.4, 1.8); buzz([20, 60, 20, 60, 30]); }, 250);
+}
+
+/* press-and-hold ring */
+let hold = null;
+const list = $('list');
+list.addEventListener('pointerdown', (e) => {
+  const btn = e.target.closest('[data-act="hold"]'); if (!btn || hold) return;
+  e.preventDefault();
+  btn.setPointerCapture(e.pointerId);
+  const ring = btn.querySelector('.rng'), on = btn.closest('.card').classList.contains('done');
+  btn.classList.add('held');
+  hold = { btn, ring, on, id: btn.closest('.card').dataset.id, start: performance.now(), pid: e.pointerId, raf: 0 };
+  const step = (now) => {
+    if (!hold) return;
+    const p = Math.min((now - hold.start) / HOLD_MS, 1);
+    ring.style.strokeDashoffset = String(176 * (hold.on ? p : 1 - p));
+    hold.btn.querySelector('.g').style.transform = `scale(${1 - p * 0.15})`;
+    if (p >= 1) { const h = hold; hold = null; toggleToday(h.id, h.btn); return; }
+    hold.raf = requestAnimationFrame(step);
+  };
+  hold.raf = requestAnimationFrame(step);
+});
+const release = (e) => {
+  if (!hold || e.pointerId !== hold.pid) return;
+  cancelAnimationFrame(hold.raf);
+  const { btn, ring, start } = hold; hold = null;
+  btn.classList.remove('held');
+  ring.style.strokeDashoffset = '';
+  btn.querySelector('.g').style.transform = '';
+  if (performance.now() - start < 250) { btn.classList.add('hint'); setTimeout(() => btn.classList.remove('hint'), 900); buzz(3); }
+};
+list.addEventListener('pointerup', release);
+list.addEventListener('pointercancel', release);
+list.addEventListener('lostpointercapture', release);
+
+list.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-act]'); if (!btn) return;
+  const id = btn.closest('.card').dataset.id, act = btn.dataset.act;
+  if (act === 'hold' && e.detail === 0) toggleToday(id, btn); /* keyboard: Enter / Space */
+  if (act === 'day') {
+    const h = state.habits.find((x) => x.id === id), k = btn.dataset.k;
+    if (h.done[k]) delete h.done[k]; else h.done[k] = 1;
+    save(); buzz(5);
+    const r = btn.getBoundingClientRect(); ripple(r.left + r.width / 2, r.top + r.height / 2, 0.5);
+    render();
+  }
+  if (act === 'del') {
+    if (pendingDelete === id) { state.habits = state.habits.filter((x) => x.id !== id); pendingDelete = null; save(); buzz(12); }
+    else pendingDelete = id;
+    render();
+  }
+});
+
+$('edit').addEventListener('click', () => {
+  editing = !editing; pendingDelete = null;
+  $('edit').setAttribute('aria-pressed', String(editing));
+  $('edit').textContent = editing ? 'done' : 'edit';
+  render();
+});
+
+$('add').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const name = $('newName').value.trim(); if (!name) return;
+  state.habits.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, created: today(), done: {} });
+  save(); $('newName').value = '';
+  const r = $('add').getBoundingClientRect(); ripple(r.left + r.width / 2, r.top, 0.9); buzz(8);
+  render();
+});
+
+/* re-check the date when the app comes back (habits roll over at midnight) */
+/* ---------- Progress ---------- */
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const nowD = new Date();
+const pv = { range: 'month', y: nowD.getFullYear(), m: nowD.getMonth(), sel: 'all', picked: null };
+
+/* A habit counts from the day it was made, or its earliest checked day if earlier. */
+function startOf(h) {
+  let s = h.created;
+  if (!s) { const t = parseInt(String(h.id).slice(0, -4), 36); s = t > 1e12 && t < 4e12 ? keyOf(new Date(t)) : '0000-00-00'; }
+  for (const k in h.done) if (k < s) s = k;
+  return s;
+}
+function chosen() { return pv.sel === 'all' ? state.habits : state.habits.filter((h) => h.id === pv.sel); }
+function dayStat(k) {
+  if (k > today()) return null;
+  const hs = chosen().filter((h) => startOf(h) <= k);
+  if (!hs.length) return null;
+  const done = hs.filter((h) => h.done[k]);
+  return { k, done: done.length, total: hs.length, f: done.length / hs.length, names: done.map((h) => h.name) };
+}
+const level = (s) => !s ? 0 : s.f === 0 ? 0 : s.f < 0.34 ? 1 : s.f < 0.67 ? 2 : s.f < 1 ? 3 : 4;
+const RAMPC = ['·', ':', '+', '#', '@'];
+function daysOf(y, m) { const n = new Date(y, m + 1, 0).getDate(); return Array.from({ length: n }, (_, i) => new Date(y, m, i + 1, 12)); }
+function summarize(stats) {
+  let done = 0, total = 0, full = 0, run = 0, best = 0;
+  for (const s of stats) {
+    if (!s) { run = 0; continue; }
+    done += s.done; total += s.total;
+    if (s.f === 1) { full++; run++; best = Math.max(best, run); } else run = 0;
+  }
+  return { rate: total ? done / total : 0, done, full, best, tracked: total > 0 };
+}
+
+function renderProg() {
+  /* habit filter chips */
+  if (pv.sel !== 'all' && !state.habits.some((h) => h.id === pv.sel)) pv.sel = 'all';
+  $('chips').innerHTML = [{ id: 'all', name: 'all habits' }, ...state.habits]
+    .map((h) => `<button type="button" data-sel="${esc(h.id)}" aria-pressed="${pv.sel === h.id}">${esc(h.name)}</button>`).join('');
+  document.querySelectorAll('[data-range]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.range === pv.range)));
+
+  const single = pv.sel !== 'all';
+  const isMonth = pv.range === 'month';
+  $('ptitle').textContent = isMonth ? `${MONTHS[pv.m]} ${pv.y}` : String(pv.y);
+  $('next').disabled = isMonth ? (pv.y > nowD.getFullYear() || (pv.y === nowD.getFullYear() && pv.m >= nowD.getMonth())) : pv.y >= nowD.getFullYear();
+
+  const days = isMonth ? daysOf(pv.y, pv.m) : Array.from({ length: 12 }, (_, m) => daysOf(pv.y, m)).flat();
+  const stats = days.map((d) => dayStat(keyOf(d)));
+  const sum = summarize(stats);
+  const tk = today();
+
+  $('stats').innerHTML = [
+    [sum.tracked ? Math.round(sum.rate * 100) + '%' : '–', 'completion'],
+    [sum.full, single ? 'days done' : 'perfect days'],
+    [sum.best + 'd', 'best run'],
+  ].map(([v, l]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('');
+
+  if (!state.habits.length) {
+    $('chartTitle').textContent = ''; $('heatTitle').textContent = '';
+    $('chart').innerHTML = '<div class="detail">add a habit on the today tab to see progress here.</div>';
+    $('heat').innerHTML = ''; $('detail').textContent = '';
+    bg.target = 0; wake(); return;
+  }
+
+  if (isMonth) {
+    /* ASCII bar chart: one column per day, 8 characters tall */
+    $('chartTitle').textContent = single ? 'done each day' : 'share of habits done each day';
+    $('chart').innerHTML = `<div class="bars" style="grid-template-columns:repeat(${days.length},minmax(0,1fr))">${stats.map((s, i) => {
+      const k = keyOf(days[i]), n = s ? Math.round(s.f * 8) : 0;
+      const cells = Array.from({ length: 8 }, (_, j) => j < n ? '<i>#</i>' : j === 0 && s ? '<i class="e">.</i>' : '<i></i>').join('');
+      return `<button type="button" class="col${k === tk ? ' now' : ''}${k === pv.picked ? ' sel' : ''}" data-k="${k}" aria-label="${days[i].toDateString()}${s ? `, ${s.done} of ${s.total}` : ''}">${cells}</button>`;
+    }).join('')}</div><div class="axis"><span>1</span><span>${Math.ceil(days.length / 2)}</span><span>${days.length}</span></div>`;
+
+    /* calendar heatmap, monday first */
+    $('heatTitle').textContent = 'calendar';
+    const pad = (days[0].getDay() + 6) % 7;
+    $('heat').innerHTML = `<div class="cal">${['m', 't', 'w', 't', 'f', 's', 's'].map((d) => `<div class="h">${d}</div>`).join('')}${'<div></div>'.repeat(pad)}${stats.map((s, i) => {
+      const k = keyOf(days[i]), lv = level(s), fut = k > tk;
+      return `<button type="button" class="cell${fut ? ' fut' : ''}${k === tk ? ' now' : ''}${k === pv.picked ? ' sel' : ''}" data-k="${k}" ${fut ? 'disabled' : ''}>${i + 1}<i class="lv${lv}">${fut ? ' ' : RAMPC[lv]}</i></button>`;
+    }).join('')}</div>`;
+  } else {
+    /* ASCII bar per month; tap one to open that month */
+    $('chartTitle').textContent = 'completion by month · tap a month to open it';
+    let i0 = 0;
+    $('chart').innerHTML = MONTHS.map((name, m) => {
+      const n = new Date(pv.y, m + 1, 0).getDate(), part = stats.slice(i0, i0 + n); i0 += n;
+      const s = summarize(part), w = 14, fill = Math.round(s.rate * w);
+      return `<button type="button" class="yrow" data-month="${m}"><span>${name}</span><span class="t">[<b>${'#'.repeat(fill)}</b>${'.'.repeat(w - fill)}]</span><span class="p">${s.tracked ? Math.round(s.rate * 100) + '%' : '–'}</span></button>`;
+    }).join('');
+
+    /* contribution grid: 53 weeks x 7 days */
+    $('heatTitle').textContent = 'every day of the year';
+    const pad = (days[0].getDay() + 6) % 7;
+    $('heat').innerHTML = `<div class="grid">${'<span class="sq blank"></span>'.repeat(pad)}${stats.map((s, i) => {
+      const k = keyOf(days[i]), lv = level(s), fut = k > tk;
+      return `<button type="button" class="sq l${lv}${fut ? ' fut' : ''}${k === pv.picked ? ' sel' : ''}" data-k="${k}" ${fut ? 'disabled' : ''} aria-label="${days[i].toDateString()}"></button>`;
+    }).join('')}</div><div class="axis"><span>jan</span><span>apr</span><span>jul</span><span>oct</span><span>dec</span></div>`;
+  }
+
+  showDetail();
+  bg.target = sum.rate; wake();
+}
+
+function showDetail() {
+  const el = $('detail');
+  if (!pv.picked) { el.textContent = 'tap any day or bar for details'; return; }
+  const [y, m, d] = pv.picked.split('-').map(Number);
+  const label = new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }).toLowerCase();
+  const s = dayStat(pv.picked);
+  el.innerHTML = !s ? `<b>${esc(label)}</b> · not tracked yet`
+    : `<b>${esc(label)}</b> · ${s.done}/${s.total} done${s.names.length ? ' · ' + s.names.map(esc).join(', ') : ''}`;
+}
+
+$('progView').addEventListener('click', (e) => {
+  const t = e.target.closest('button'); if (!t || t.disabled) return;
+  if (t.dataset.range) { pv.range = t.dataset.range; pv.picked = null; }
+  else if (t.dataset.sel) { pv.sel = t.dataset.sel; }
+  else if (t.dataset.month) { pv.range = 'month'; pv.m = +t.dataset.month; pv.picked = null; }
+  else if (t.dataset.k) { pv.picked = pv.picked === t.dataset.k ? null : t.dataset.k; buzz(4); }
+  else if (t.id === 'prev' || t.id === 'next') {
+    const dir = t.id === 'prev' ? -1 : 1;
+    if (pv.range === 'year') pv.y += dir;
+    else { pv.m += dir; if (pv.m < 0) { pv.m = 11; pv.y--; } if (pv.m > 11) { pv.m = 0; pv.y++; } }
+    pv.picked = null;
+  } else return;
+  renderProg();
+});
+
+/* swipe left/right on the charts to change period */
+let sx = null;
+$('progView').addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; }, { passive: true });
+$('progView').addEventListener('touchend', (e) => {
+  if (sx === null || e.target.closest('.chips')) return;
+  const dx = e.changedTouches[0].clientX - sx; sx = null;
+  if (Math.abs(dx) > 70) { const b = $(dx > 0 ? 'prev' : 'next'); if (!b.disabled) b.click(); }
+});
+
+document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => {
+  tab = b.dataset.tab;
+  document.querySelectorAll('[data-tab]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  $('todayView').hidden = tab !== 'today';
+  $('todayHead').hidden = tab !== 'today';
+  $('progView').hidden = tab !== 'prog';
+  if (editing) $('edit').click();
+  refresh();
+  ripple(innerWidth / 2, 60, 0.5);
+}));
+
+function refresh() { render(); if (tab === 'prog') renderProg(); }
+
+setInterval(() => { if (!document.hidden) refresh(); }, 60000);
+resize();
+render();
+if (document.fonts) document.fonts.ready.then(resize);
+/* the Android app calls this when you come back from the widget */
+window.__habitsReload = () => { state = readState(); refresh(); };
+/* the Android widgets open the app on a given tab (and month/year view) */
+window.__openTab = (t, r) => {
+  if (r === 'month' || r === 'year') { const n = new Date(); pv.range = r; pv.y = n.getFullYear(); pv.m = n.getMonth(); pv.picked = null; }
+  const b = document.querySelector(`[data-tab="${t === 'prog' ? 'prog' : 'today'}"]`);
+  if (b) b.click();
+};
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>

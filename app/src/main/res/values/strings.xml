@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">ASCII Habits</string>
+    <string name="widget_name">Habits checklist</string>
+    <string name="widget_desc">Today\'s habits. Tap one to check it off.</string>
+    <string name="chart_name">Daily habits chart</string>
+    <string name="chart_desc">Share of habits done each day this month.</string>
+    <string name="stats_name">Monthly stats</string>
+    <string name="stats_desc">Completion, perfect days and best run this month.</string>
+    <string name="heat_name">Year heatmap</string>
+    <string name="heat_desc">Every day of the year, brighter = more done.</string>
+    <string name="widget_image_desc">Habit progress</string>
+</resources>
